@@ -117,7 +117,7 @@ with st.sidebar:
         st.warning("⚠️ Berkas Excel bawaan belum ditemukan di folder proyek. Silakan unggah berkas `.xlsx` di atas.")
         st.stop()
 
-    # Validasi kolom wajib agar tidak muncul pesan kesalahan teknis saat unggah berkas berbeda
+    # Validasi kolom wajib
     kolom_wajib = {'Kabupaten_Kota', 'Luas_Panen_ha', 'Produktivitas_ku_ha', 'Produksi_ton_GKG', 'Kategori'}
     if not kolom_wajib.issubset(set(df.columns)):
         kolom_kurang = ", ".join(sorted(kolom_wajib - set(df.columns)))
@@ -146,9 +146,10 @@ with st.sidebar:
         """
         <div class="sidebar-card">
             <b>ℹ️ Informasi Model</b><br>
-            • Metode: <b>K-Means (K = 3)</b><br>
-            • Cakupan: <b>38 Kab/Kota Jatim</b><br>
-            • Variabel: Luas Panen, Produktivitas, Produksi GKG
+- Metode: <b>K-Means (K = 3)</b><br>
+- Silhouette Score: <b>0,389</b><br>
+- Cakupan: <b>38 Kab/Kota Jatim</b><br>
+- Variabel: Luas Panen, Produktivitas, Produksi GKG
         </div>
         """,
         unsafe_allow_html=True
@@ -307,7 +308,7 @@ with kanan:
                         )
                     ))
 
-            # Titik Pusat (Centroid) dengan simbol berlian emas elegan
+            # Titik Pusat (Centroid)
             centroids = df_filtered.groupby('Kategori')[['PCA1', 'PCA2']].mean().reset_index()
             fig_pca.add_trace(go.Scatter(
                 x=centroids['PCA1'],
@@ -323,11 +324,9 @@ with kanan:
                 )
             ))
 
-            # Garis kuadran halus
             fig_pca.add_hline(y=0, line_dash="dash", line_color="rgba(16, 185, 129, 0.25)", line_width=1)
             fig_pca.add_vline(x=0, line_dash="dash", line_color="rgba(16, 185, 129, 0.25)", line_width=1)
 
-            # Rentang sumbu otomatis dengan ruang tepi agar titik tidak terpotong
             x_min, x_max = df_filtered['PCA1'].min(), df_filtered['PCA1'].max()
             y_min, y_max = df_filtered['PCA2'].min(), df_filtered['PCA2'].max()
             x_pad = max((x_max - x_min) * 0.18, 0.2)
@@ -421,7 +420,7 @@ with kanan:
 
 st.divider()
 
-# --- 3. TABEL DATA & REKOMENDASI KEBIJAKAN ---
+# --- 3. TABEL DATA WILAYAH ---
 head_kiri, head_tengah, head_kanan = st.columns([1.45, 0.95, 0.50], vertical_alignment="bottom")
 with head_kiri:
     st.subheader("📋 Rincian Data Wilayah")
@@ -482,16 +481,21 @@ st.dataframe(
 )
 
 st.markdown("<br>", unsafe_allow_html=True)
-st.subheader("💡 Rekomendasi Strategis Ketahanan Pangan & Bela Negara")
+
+# --- 4. INTERPRETASI & REKOMENDASI ALAT TEKNOLOGI PERTANIAN (GABUNG) ---
+st.subheader("🚜 Interpretasi Klaster & Rekomendasi Alat Teknologi Pertanian")
+st.caption("Pemetaan karakteristik klaster beserta strategi intervensi alsintan untuk mendukung ketahanan pangan dan bela negara.")
 
 rek1, rek2, rek3 = st.columns(3, gap="medium")
 
 with rek1:
     st.markdown("""
     <div style="background: rgba(16, 185, 129, 0.06); border: 1px solid rgba(16, 185, 129, 0.25); border-left: 4px solid #10B981; border-radius: 10px; padding: 16px; height: 100%;">
-        <div style="font-weight: 700; color: #10B981; margin-bottom: 6px; font-size: 15px;">🟢 Klaster Produktivitas Tinggi</div>
+        <div style="font-weight: 700; color: #10B981; margin-bottom: 4px; font-size: 15px;">🟢 Klaster Tinggi (17 Wilayah)</div>
+        <div style="font-size: 11.5px; color: #9CA3AF; margin-bottom: 10px;">Luas Panen: <b>18.619 ha</b> • Produktivitas: <b>60,75 ku/ha</b> • Porsi: <b>18,5%</b></div>
         <div style="font-size: 13.5px; color: #D1D5DB; line-height: 1.55;">
-            Dipertahankan sebagai <b>lumbung pangan utama</b> Jawa Timur melalui perlindungan lahan pertanian berkelanjutan (LP2B) dan penguatan rantai distribusi logistik.
+            <b>Interpretasi:</b> Didominasi wilayah perkotaan dan lahan sempit (Blitar, Malang, Tulungagung) dengan tingkat produktivitas tertinggi di Jawa Timur.<br><br>
+            <b>Rekomendasi Alsintan:</b> Mempertahankan produktivitas menggunakan alat berkapasitas kecil (<i>hand tractor</i>, <i>mini combine</i>, <i>power thresher</i>) serta <b>teknologi pertanian presisi</b>, sekaligus menjadi wilayah percontohan.
         </div>
     </div>
     """, unsafe_allow_html=True)
@@ -499,9 +503,11 @@ with rek1:
 with rek2:
     st.markdown("""
     <div style="background: rgba(245, 158, 11, 0.06); border: 1px solid rgba(245, 158, 11, 0.25); border-left: 4px solid #F59E0B; border-radius: 10px; padding: 16px; height: 100%;">
-        <div style="font-weight: 700; color: #F59E0B; margin-bottom: 6px; font-size: 15px;">🟠 Klaster Produktivitas Sedang</div>
+        <div style="font-weight: 700; color: #F59E0B; margin-bottom: 4px; font-size: 15px;">🟠 Klaster Sedang (11 Wilayah)</div>
+        <div style="font-size: 11.5px; color: #9CA3AF; margin-bottom: 10px;">Luas Panen: <b>101.615 ha</b> • Produktivitas: <b>57,98 ku/ha</b> • Porsi: <b>61,4%</b></div>
         <div style="font-size: 13.5px; color: #D1D5DB; line-height: 1.55;">
-            Peningkatan efisiensi panen melalui <b>modernisasi alat mesin pertanian (alsintan)</b> serta optimalisasi jadwal tanam dan pemupukan berbasis data cuaca.
+            <b>Interpretasi:</b> Sentra lumbung pangan utama provinsi (Lamongan, Bojonegoro, Ngawi, Jember, Tuban, Madiun) yang menopang lebih dari separuh produksi Jatim.<br><br>
+            <b>Rekomendasi Alsintan:</b> Peningkatan efisiensi melalui <i>combine harvester</i>, <i>rice transplanter</i>, dan <i>drone sprayer</i> berbasis pengelolaan bersama (<b>UPJA</b>), dengan perhatian khusus pada Jember, Bojonegoro, dan Nganjuk.
         </div>
     </div>
     """, unsafe_allow_html=True)
@@ -509,9 +515,11 @@ with rek2:
 with rek3:
     st.markdown("""
     <div style="background: rgba(239, 68, 68, 0.06); border: 1px solid rgba(239, 68, 68, 0.25); border-left: 4px solid #EF4444; border-radius: 10px; padding: 16px; height: 100%;">
-        <div style="font-weight: 700; color: #EF4444; margin-bottom: 6px; font-size: 15px;">🔴 Klaster Produktivitas Rendah</div>
+        <div style="font-weight: 700; color: #EF4444; margin-bottom: 4px; font-size: 15px;">🔴 Klaster Rendah (10 Wilayah)</div>
+        <div style="font-size: 11.5px; color: #9CA3AF; margin-bottom: 10px;">Luas Panen: <b>40.706 ha</b> • Produktivitas: <b>51,56 ku/ha</b> • Porsi: <b>20,1%</b></div>
         <div style="font-size: 13.5px; color: #D1D5DB; line-height: 1.55;">
-            Prioritas intervensi <b>subsidi pupuk tepat sasaran</b>, rehabilitasi jaringan irigasi teknis, dan pendampingan varietas benih unggul tahan hama.
+            <b>Interpretasi:</b> Terkonsentrasi di Pulau Madura, kawasan Tapal Kuda/timur, dan Pacitan dengan kendala pengairan sawah tadah hujan.<br><br>
+            <b>Rekomendasi Alsintan:</b> Perbaikan dasar budidaya melalui <b>pompa air dan irigasi perpompaan</b>, penggunaan <i>hand tractor</i> serta <i>rice transplanter</i> untuk menyeragamkan tanam, disertai pemetaan air dan pelatihan operator.
         </div>
     </div>
     """, unsafe_allow_html=True)
@@ -520,6 +528,6 @@ with rek3:
 st.markdown("<br>", unsafe_allow_html=True)
 st.markdown("""
 <div style="text-align: center; color: #6B7280; font-size: 12.5px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.08);">
-    Sumber Data: <b>Badan Pusat Statistik (BPS) Provinsi Jawa Timur</b> &nbsp;•&nbsp; Pemodelan: <b>Pengelompokan K-Means (K=3)</b> &nbsp;•&nbsp; Purwarupa Sistem Pendukung Keputusan Ketahanan Pangan
+    Sumber Data: <b>Badan Pusat Statistik (BPS) Provinsi Jawa Timur (2025)</b> &nbsp;•&nbsp; Pemodelan: <b>Pengelompokan K-Means (K=3)</b> &nbsp;•&nbsp; Purwarupa Sistem Pendukung Keputusan Ketahanan Pangan &amp; Bela Negara
 </div>
 """, unsafe_allow_html=True)
