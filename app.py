@@ -1,16 +1,13 @@
 import streamlit as st
 import pandas as pd
-import numpy as np
 import plotly.express as px
 import pydeck as pdk
-from sklearn.preprocessing import StandardScaler
-from sklearn.cluster import KMeans
 
 # ---------------------------------------------------------------------------
 # KONFIGURASI HALAMAN & TEMA GELAP MODERN
 # ---------------------------------------------------------------------------
 st.set_page_config(
-    page_title="SIPADI JATIM — Klasterisasi Padi Jawa Timur",
+    page_title="SIPADI JATIM — Klasterisasi Padi Jawa Timur 2025",
     page_icon="🌾",
     layout="wide",
     initial_sidebar_state="expanded"
@@ -27,7 +24,6 @@ st.markdown("""
         background: radial-gradient(circle at top right, #13281e 0%, #0a120e 60%);
         color: #e8f5e9;
     }
-    /* Sidebar Styling */
     section[data-testid="stSidebar"] {
         background: linear-gradient(180deg, #0f1d16 0%, #0b1510 100%);
         border-right: 1px solid #1f3d2e;
@@ -36,15 +32,6 @@ st.markdown("""
         color: #81c784 !important;
         font-weight: 700;
     }
-    /* Custom Slider Warna Hijau */
-    div[data-baseweb="slider"] div[role="slider"] {
-        background-color: #2ecc71 !important;
-        box-shadow: 0 0 10px rgba(46, 204, 113, 0.6);
-    }
-    div[data-baseweb="slider"] > div > div > div {
-        background: linear-gradient(90deg, #27ae60, #2ecc71) !important;
-    }
-    /* Custom Multiselect Dropdown */
     div[data-baseweb="select"] > div {
         background-color: #14261d !important;
         border: 1px solid #2a523d !important;
@@ -55,7 +42,6 @@ st.markdown("""
         background-color: #12211a !important;
         border: 1px solid #2e6f40 !important;
     }
-    /* Kartu Info Sidebar */
     .sidebar-box {
         background: rgba(24, 46, 35, 0.65);
         border: 1px solid #28523d;
@@ -66,7 +52,6 @@ st.markdown("""
         color: #c8e6c9;
         line-height: 1.5;
     }
-    /* Header Banner */
     .main-header {
         background: linear-gradient(135deg, #142e21 0%, #1d4431 100%);
         border: 1px solid #2e6f40;
@@ -86,7 +71,6 @@ st.markdown("""
         font-size: 14.5px;
         margin: 0;
     }
-    /* KPI Cards */
     .kpi-card {
         background: linear-gradient(145deg, #13241c, #0f1c16);
         border: 1px solid #264d39;
@@ -108,7 +92,6 @@ st.markdown("""
         font-size: 26px;
         font-weight: 700;
     }
-    /* Recommendation Cards */
     .rec-card {
         background: linear-gradient(145deg, #13241c, #0f1c16);
         border-left: 4px solid #2ecc71;
@@ -136,132 +119,120 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 # ---------------------------------------------------------------------------
-# DATA KABUPATEN/KOTA JAWA TIMUR (38 WILAYAH)
+# KOORDINAT SPASIAL KABUPATEN/KOTA JAWA TIMUR (UNTUK PETA 3D)
 # ---------------------------------------------------------------------------
+COORDINATES = {
+    "Pacitan": (-8.1945, 111.1022),
+    "Ponorogo": (-7.8686, 111.4620),
+    "Trenggalek": (-8.0864, 111.7111),
+    "Tulungagung": (-8.0667, 111.9000),
+    "Blitar": (-8.0954, 112.1609),
+    "Kediri": (-7.8167, 112.0167),
+    "Malang": (-8.1333, 112.5667),
+    "Lumajang": (-8.1335, 113.2246),
+    "Jember": (-8.1724, 113.6995),
+    "Banyuwangi": (-8.2192, 114.3691),
+    "Bondowoso": (-7.9135, 113.8214),
+    "Situbondo": (-7.7063, 114.0095),
+    "Probolinggo": (-7.8667, 113.3167),
+    "Pasuruan": (-7.6453, 112.9075),
+    "Sidoarjo": (-7.4478, 112.7183),
+    "Mojokerto": (-7.5500, 112.4333),
+    "Jombang": (-7.5468, 112.2331),
+    "Nganjuk": (-7.6051, 111.9035),
+    "Madiun": (-7.6298, 111.5239),
+    "Magetan": (-7.6447, 111.3592),
+    "Ngawi": (-7.4045, 111.4464),
+    "Bojonegoro": (-7.1502, 111.8817),
+    "Tuban": (-6.8976, 112.0649),
+    "Lamongan": (-7.1167, 112.4167),
+    "Gresik": (-7.1539, 112.6561),
+    "Bangkalan": (-7.0455, 112.7351),
+    "Sampang": (-7.1872, 113.2394),
+    "Pamekasan": (-7.1568, 113.4746),
+    "Sumenep": (-7.0167, 113.8667),
+    "Kota Kediri": (-7.8167, 112.0114),
+    "Kota Blitar": (-8.0983, 112.1681),
+    "Kota Malang": (-7.9797, 112.6304),
+    "Kota Probolinggo": (-7.7543, 113.2159),
+    "Kota Pasuruan": (-7.6453, 112.9075),
+    "Kota Mojokerto": (-7.4705, 112.4341),
+    "Kota Madiun": (-7.6298, 111.5239),
+    "Kota Surabaya": (-7.2575, 112.7521),
+    "Kota Batu": (-7.8671, 112.5239),
+}
+
+# ---------------------------------------------------------------------------
+# MEMBACA LANGSUNG FILE EXCEL DATASET ASLI
+# ---------------------------------------------------------------------------
+EXCEL_FILE = "Hasil_Clustering_Padi_Jawa_Timur_2025.xlsx"
+
 @st.cache_data
-def load_data():
-    data = [
-        ("Kab. Pacitan", 15420, 54.10, 83422, -8.1945, 111.1022),
-        ("Kab. Ponorogo", 58910, 61.20, 360529, -7.8686, 111.4620),
-        ("Kab. Trenggalek", 19840, 57.80, 114675, -8.0864, 111.7111),
-        ("Kab. Tulungagung", 31250, 60.45, 188906, -8.0667, 111.9000),
-        ("Kab. Blitar", 41200, 58.90, 242668, -8.0954, 112.1609),
-        ("Kab. Kediri", 45600, 60.15, 274284, -7.8167, 112.0167),
-        ("Kab. Malang", 48900, 62.30, 304647, -8.1333, 112.5667),
-        ("Kab. Lumajang", 42300, 57.40, 242802, -8.1335, 113.2246),
-        ("Kab. Jember", 118500, 58.75, 696188, -8.1724, 113.6995),
-        ("Kab. Banyuwangi", 89400, 61.80, 552492, -8.2192, 114.3691),
-        ("Kab. Bondowoso", 44100, 56.20, 247842, -7.9135, 113.8214),
-        ("Kab. Situbondo", 34800, 57.10, 198708, -7.7063, 114.0095),
-        ("Kab. Probolinggo", 43500, 55.90, 243165, -7.8667, 113.3167),
-        ("Kab. Pasuruan", 51200, 59.80, 306176, -7.6453, 112.9075),
-        ("Kab. Sidoarjo", 24600, 63.10, 155226, -7.4478, 112.7183),
-        ("Kab. Mojokerto", 41800, 61.40, 256652, -7.5500, 112.4333),
-        ("Kab. Jombang", 52400, 62.05, 325142, -7.5468, 112.2331),
-        ("Kab. Nganjuk", 68900, 61.90, 426491, -7.6051, 111.9035),
-        ("Kab. Madiun", 57300, 62.45, 357839, -7.6298, 111.5239),
-        ("Kab. Magetan", 43200, 61.10, 263952, -7.6447, 111.3592),
-        ("Kab. Ngawi", 112400, 63.50, 713740, -7.4045, 111.4464),
-        ("Kab. Bojonegoro", 138600, 59.60, 826056, -7.1502, 111.8817),
-        ("Kab. Tuban", 84500, 58.30, 492635, -6.8976, 112.0649),
-        ("Kab. Lamongan", 142300, 61.75, 878703, -7.1167, 112.4167),
-        ("Kab. Gresik", 46800, 60.20, 281736, -7.1539, 112.6561),
-        ("Kab. Bangkalan", 38400, 51.40, 197376, -7.0455, 112.7351),
-        ("Kab. Sampang", 36900, 49.80, 183762, -7.1872, 113.2394),
-        ("Kab. Pamekasan", 25400, 50.60, 128524, -7.1568, 113.4746),
-        ("Kab. Sumenep", 33200, 52.10, 172972, -7.0167, 113.8667),
-        ("Kota Kediri", 1850, 62.80, 11618, -7.8167, 112.0114),
-        ("Kota Blitar", 920, 61.50, 5658, -8.0983, 112.1681),
-        ("Kota Malang", 1140, 63.20, 7205, -7.9797, 112.6304),
-        ("Kota Probolinggo", 2150, 60.90, 13094, -7.7543, 113.2159),
-        ("Kota Pasuruan", 1480, 61.70, 9132, -7.6453, 112.9075),
-        ("Kota Mojokerto", 780, 62.10, 4844, -7.4705, 112.4341),
-        ("Kota Madiun", 1320, 63.40, 8369, -7.6298, 111.5239),
-        ("Kota Surabaya", 1640, 61.90, 10152, -7.2575, 112.7521),
-        ("Kota Batu", 860, 62.40, 5366, -7.8671, 112.5239),
-    ]
-    df = pd.DataFrame(
-        data,
-        columns=["Kabupaten/Kota", "Luas Panen (Ha)", "Produktivitas (Ku/Ha)", "Produksi (Ton)", "Lat", "Lon"]
-    )
-    return df
+def load_dataset():
+    df_hasil = pd.read_excel(EXCEL_FILE, sheet_name="Hasil Clustering")
+    df_ringkasan = pd.read_excel(EXCEL_FILE, sheet_name="Ringkasan Cluster")
+    df_prod = pd.read_excel(EXCEL_FILE, sheet_name="Produktivitas Cluster")
 
-df = load_data()
+    df_hasil["Lat"] = df_hasil["Kabupaten_Kota"].map(lambda x: COORDINATES.get(x, (-7.75, 112.75))[0])
+    df_hasil["Lon"] = df_hasil["Kabupaten_Kota"].map(lambda x: COORDINATES.get(x, (-7.75, 112.75))[1])
+    return df_hasil, df_ringkasan, df_prod
+
+df, df_ringkasan, df_prod = load_dataset()
+
+color_map_rgb = {
+    "Produktivitas Tinggi": [46, 204, 113, 220],   # Hijau
+    "Produktivitas Sedang": [241, 196, 15, 220],   # Kuning emas
+    "Produktivitas Rendah": [231, 76, 60, 220],    # Merah koral
+}
+hex_map = {
+    "Produktivitas Tinggi": "#2ecc71",
+    "Produktivitas Sedang": "#f1c40f",
+    "Produktivitas Rendah": "#e74c3c",
+}
+df["Color"] = df["Kategori"].map(color_map_rgb)
 
 # ---------------------------------------------------------------------------
-# SIDEBAR FILTER & PARAMETER KLASTER
+# SIDEBAR FILTER
 # ---------------------------------------------------------------------------
 with st.sidebar:
-    st.markdown("### 🌾 SIPADI JATIM")
-    st.caption("Sistem Pemetaan & Klasterisasi Padi")
+    st.markdown("### 🌾 SIPADI JATIM 2025")
+    st.caption(f"Sumber: `{EXCEL_FILE}`")
     st.divider()
-    st.subheader("⚙️ Pengaturan Klaster")
-    n_clusters = st.slider("Jumlah Klaster (K-Means)", min_value=2, max_value=4, value=3)
+    st.subheader("⚙️ Filter Dataset")
+
+    kategori_list = df["Kategori"].unique().tolist()
+    selected_kategori = st.multiselect(
+        "Filter Kategori Klaster",
+        options=kategori_list,
+        default=kategori_list
+    )
     selected_wilayah = st.multiselect(
-        "Filter Wilayah Kabupaten/Kota",
-        options=df["Kabupaten/Kota"].tolist(),
+        "Filter Kabupaten/Kota (Kosong = Semua)",
+        options=df["Kabupaten_Kota"].tolist(),
         default=[],
         placeholder="Semua wilayah (38 Kab/Kota)"
     )
+
     st.markdown("""
     <div class="sidebar-box">
-        <b>📌 Panduan Interaksi:</b><br/>
-        • Geser <b>Jumlah Klaster</b> untuk mengubah pengelompokan K-Means.<br/>
-        • Gunakan <b>drag & scroll</b> pada peta 3D untuk memutar sudut pandang.<br/>
-        • Arahkan kursor ke batang peta untuk detail angka produksi.
+        <b>📊 Pembagian Klaster Dataset:</b><br/>
+        • <b>Hijau (17 Wil):</b> Produktivitas Tinggi (60,75 Ku/Ha)<br/>
+        • <b>Kuning (11 Wil):</b> Produktivitas Sedang (57,98 Ku/Ha)<br/>
+        • <b>Merah (10 Wil):</b> Produktivitas Rendah (51,56 Ku/Ha)
     </div>
     """, unsafe_allow_html=True)
 
-# ---------------------------------------------------------------------------
-# PROSES CLUSTERING (STANDARD SCALER + K-MEANS)
-# ---------------------------------------------------------------------------
-features = ["Luas Panen (Ha)", "Produktivitas (Ku/Ha)", "Produksi (Ton)"]
-scaler = StandardScaler()
-X_scaled = scaler.fit_transform(df[features])
-
-kmeans = KMeans(n_clusters=n_clusters, random_state=42, n_init=10)
-df["Cluster_ID"] = kmeans.fit_predict(X_scaled)
-
-cluster_order = (
-    df.groupby("Cluster_ID")["Produksi (Ton)"]
-    .mean()
-    .sort_values(ascending=False)
-    .index.tolist()
-)
-
-label_names = {
-    0: "Klaster 1 - Sentra Produksi Utama",
-    1: "Klaster 2 - Produktivitas Menengah",
-    2: "Klaster 3 - Perkotaan / Pengembangan",
-    3: "Klaster 4 - Wilayah Terbatas"
-}
-color_map_rgb = {
-    0: [46, 204, 113, 215],
-    1: [241, 196, 15, 215],
-    2: [52, 152, 219, 215],
-    3: [231, 76, 60, 215]
-}
-hex_map = {
-    "Klaster 1 - Sentra Produksi Utama": "#2ecc71",
-    "Klaster 2 - Produktivitas Menengah": "#f1c40f",
-    "Klaster 3 - Perkotaan / Pengembangan": "#3498db",
-    "Klaster 4 - Wilayah Terbatas": "#e74c3c"
-}
-
-rank_map = {cid: idx for idx, cid in enumerate(cluster_order)}
-df["Rank"] = df["Cluster_ID"].map(rank_map)
-df["Kategori Klaster"] = df["Rank"].map(label_names)
-df["Color"] = df["Rank"].map(color_map_rgb)
-
-df_view = df[df["Kabupaten/Kota"].isin(selected_wilayah)] if selected_wilayah else df.copy()
+df_view = df[df["Kategori"].isin(selected_kategori)].copy()
+if selected_wilayah:
+    df_view = df_view[df_view["Kabupaten_Kota"].isin(selected_wilayah)]
 
 # ---------------------------------------------------------------------------
 # HEADER & KPI UTAMA
 # ---------------------------------------------------------------------------
 st.markdown("""
 <div class="main-header">
-    <h1>🌾 SIPADI JATIM — Klasterisasi Produktivitas Padi Jawa Timur</h1>
-    <p>Pemetaan spasial 3D dan analisis pengelompokan wilayah Kabupaten/Kota berbasis algoritma K-Means Clustering</p>
+    <h1>🌾 SIPADI JATIM — Klasterisasi Produktivitas Padi Jawa Timur 2025</h1>
+    <p>Visualisasi spasial 3D, proyeksi PCA, dan ringkasan klaster langsung dari dataset Hasil_Clustering_Padi_Jawa_Timur_2025.xlsx</p>
 </div>
 """, unsafe_allow_html=True)
 
@@ -277,41 +248,37 @@ with col2:
     st.markdown(f"""
     <div class="kpi-card">
         <div class="kpi-title">Total Luas Panen</div>
-        <div class="kpi-value">{df_view['Luas Panen (Ha)'].sum():,.0f} Ha</div>
+        <div class="kpi-value">{df_view['Luas_Panen_ha'].sum():,.0f} Ha</div>
     </div>
     """, unsafe_allow_html=True)
 with col3:
+    avg_prod = df_view['Produktivitas_ku_ha'].mean() if len(df_view) > 0 else 0
     st.markdown(f"""
     <div class="kpi-card">
         <div class="kpi-title">Rata-rata Produktivitas</div>
-        <div class="kpi-value">{df_view['Produktivitas (Ku/Ha)'].mean():.2f} Ku/Ha</div>
+        <div class="kpi-value">{avg_prod:.2f} Ku/Ha</div>
     </div>
     """, unsafe_allow_html=True)
 with col4:
     st.markdown(f"""
     <div class="kpi-card">
-        <div class="kpi-title">Total Produksi Padi</div>
-        <div class="kpi-value">{df_view['Produksi (Ton)'].sum():,.0f} Ton</div>
+        <div class="kpi-title">Total Produksi (GKG)</div>
+        <div class="kpi-value">{df_view['Produksi_ton_GKG'].sum():,.0f} Ton</div>
     </div>
     """, unsafe_allow_html=True)
 
 # ---------------------------------------------------------------------------
-# PETA 3D SPASIAL & SCATTER PLOT KLASTER
+# PETA 3D SPASIAL & GRAFIK SEBARAN KLASTER / PCA
 # ---------------------------------------------------------------------------
-st.subheader("🗺️ Peta 3D Sebaran Produksi & Klaster Wilayah")
+st.subheader("🗺️ Peta 3D Produksi & Sebaran Klaster Wilayah")
 col_map, col_chart = st.columns([1.2, 1])
 
 with col_map:
-    df_map = df_view.copy()
-    df_map["Produksi"] = df_map["Produksi (Ton)"]
-    df_map["Produktivitas"] = df_map["Produktivitas (Ku/Ha)"]
-    df_map["Luas_Panen"] = df_map["Luas Panen (Ha)"]
-
     layer = pdk.Layer(
         "ColumnLayer",
-        data=df_map,
+        data=df_view,
         get_position=["Lon", "Lat"],
-        get_elevation="Produksi",
+        get_elevation="Produksi_ton_GKG",
         elevation_scale=0.08,
         radius=4500,
         get_fill_color="Color",
@@ -329,81 +296,130 @@ with col_map:
         layers=[layer],
         initial_view_state=view_state,
         tooltip={
-            "html": "<b>{Kabupaten/Kota}</b><br/>"
-                    "Kategori: {Kategori Klaster}<br/>"
-                    "Produksi: {Produksi} Ton<br/>"
-                    "Produktivitas: {Produktivitas} Ku/Ha<br/>"
-                    "Luas Panen: {Luas_Panen} Ha",
+            "html": "<b>{Kabupaten_Kota}</b><br/>"
+                    "Kategori: {Kategori} (Cluster {Cluster})<br/>"
+                    "Produksi GKG: {Produksi_ton_GKG} Ton<br/>"
+                    "Produktivitas: {Produktivitas_ku_ha} Ku/Ha<br/>"
+                    "Luas Panen: {Luas_Panen_ha} Ha",
             "style": {"backgroundColor": "#132a1e", "color": "white"}
         }
     )
     st.pydeck_chart(r, use_container_width=True)
 
 with col_chart:
-    fig = px.scatter(
-        df_view,
-        x="Luas Panen (Ha)",
-        y="Produktivitas (Ku/Ha)",
-        size="Produksi (Ton)",
-        color="Kategori Klaster",
+    tab_scatter, tab_pca = st.tabs(["📊 Luas Panen vs Produktivitas", "🧬 Proyeksi PCA1 vs PCA2"])
+
+    with tab_scatter:
+        fig1 = px.scatter(
+            df_view,
+            x="Luas_Panen_ha",
+            y="Produktivitas_ku_ha",
+            size="Produksi_ton_GKG",
+            color="Kategori",
+            color_discrete_map=hex_map,
+            hover_name="Kabupaten_Kota",
+            labels={
+                "Luas_Panen_ha": "Luas Panen (Ha)",
+                "Produktivitas_ku_ha": "Produktivitas (Ku/Ha)",
+                "Produksi_ton_GKG": "Produksi (Ton GKG)"
+            }
+        )
+        fig1.update_layout(
+            paper_bgcolor="#112019",
+            plot_bgcolor="#0c1611",
+            font_color="#e8f5e9",
+            margin=dict(b=95, t=30, l=50, r=20),
+            legend=dict(title=None, orientation="h", yanchor="top", y=-0.22, xanchor="center", x=0.5),
+            height=430
+        )
+        st.plotly_chart(fig1, use_container_width=True)
+
+    with tab_pca:
+        fig2 = px.scatter(
+            df_view,
+            x="PCA1",
+            y="PCA2",
+            size="Produksi_ton_GKG",
+            color="Kategori",
+            color_discrete_map=hex_map,
+            hover_name="Kabupaten_Kota",
+            labels={"PCA1": "Principal Component 1 (PCA1)", "PCA2": "Principal Component 2 (PCA2)"}
+        )
+        fig2.update_layout(
+            paper_bgcolor="#112019",
+            plot_bgcolor="#0c1611",
+            font_color="#e8f5e9",
+            margin=dict(b=95, t=30, l=50, r=20),
+            legend=dict(title=None, orientation="h", yanchor="top", y=-0.22, xanchor="center", x=0.5),
+            height=430
+        )
+        st.plotly_chart(fig2, use_container_width=True)
+
+# ---------------------------------------------------------------------------
+# RINGKASAN CLUSTER & REKOMENDASI KEBIJAKAN
+# ---------------------------------------------------------------------------
+st.subheader("📈 Ringkasan Statistik per Cluster (Sheet: Ringkasan Cluster)")
+c_ring1, c_ring2 = st.columns([1.3, 1])
+
+with c_ring1:
+    st.dataframe(df_ringkasan, use_container_width=True, hide_index=True)
+
+with c_ring2:
+    fig_bar = px.bar(
+        df_prod,
+        x="Kategori",
+        y="Rata-rata Produktivitas",
+        color="Kategori",
         color_discrete_map=hex_map,
-        hover_name="Kabupaten/Kota",
-        title="Sebaran Luas Panen vs Produktivitas per Klaster"
+        text_auto=".2f",
+        title="Perbandingan Rata-rata Produktivitas (Ku/Ha)"
     )
-    fig.update_layout(
+    fig_bar.update_layout(
         paper_bgcolor="#112019",
         plot_bgcolor="#0c1611",
         font_color="#e8f5e9",
-        margin=dict(b=115, t=50, l=50, r=20),
-        legend=dict(
-            title=None,
-            orientation="h",
-            yanchor="top",
-            y=-0.22,
-            xanchor="center",
-            x=0.5
-        ),
-        height=480
+        showlegend=False,
+        height=240,
+        margin=dict(t=40, b=20, l=40, r=20)
     )
-    st.plotly_chart(fig, use_container_width=True)
+    st.plotly_chart(fig_bar, use_container_width=True)
 
-# ---------------------------------------------------------------------------
-# REKOMENDASI KEBIJAKAN & TABEL DATA
-# ---------------------------------------------------------------------------
 st.subheader("💡 Rekomendasi Strategis Berdasarkan Karakteristik Klaster")
 r1, r2, r3 = st.columns(3)
 
 with r1:
     st.markdown("""
     <div class="rec-card">
-        <h4>🟢 Klaster 1: Sentra Produksi Utama</h4>
-        <p>Wilayah dengan luas panen dan total produksi terbesar (seperti Lamongan, Bojonegoro, Ngawi, Jember). 
-        Fokus kebijakan: menjaga ketersediaan pupuk bersubsidi, modernisasi alat pascapanen, dan stabilisasi harga gabah.</p>
+        <h4>🟢 Cluster 1: Produktivitas Tinggi (17 Wilayah)</h4>
+        <p>Rata-rata produktivitas tertinggi sebesar <b>60,75 Ku/Ha</b> (Kota Blitar, Kab. Blitar, Kab. Malang, Tulungagung, Mojokerto). 
+        Fokus kebijakan: perlindungan lahan pertanian pangan berkelanjutan (LP2B) dari alih fungsi lahan.</p>
     </div>
     """, unsafe_allow_html=True)
 
 with r2:
     st.markdown("""
-    <div class="rec-card">
-        <h4>🟡 Klaster 2: Produktivitas Menengah</h4>
-        <p>Wilayah dengan lahan menengah namun tingkat produktivitas per hektar tinggi (seperti Madiun, Sidoarjo, Malang). 
-        Fokus kebijakan: perlindungan lahan pertanian pangan berkelanjutan (LP2B) dari alih fungsi lahan.</p>
+    <div class="rec-card" style="border-left-color: #f1c40f;">
+        <h4>🟡 Cluster 0: Produktivitas Sedang / Sentra Produksi (11 Wilayah)</h4>
+        <p>Rata-rata produksi tertinggi sebesar <b>582.944,09 Ton GKG</b> dengan luas panen rata-rata 101.615,45 Ha (Lamongan, Bojonegoro, Ngawi, Jember, Tuban). 
+        Fokus kebijakan: jaminan pasokan pupuk bersubsidi, irigasi teknis, dan stabilisasi harga gabah.</p>
     </div>
     """, unsafe_allow_html=True)
 
 with r3:
     st.markdown("""
-    <div class="rec-card">
-        <h4>🔵 Klaster 3: Perkotaan & Pengembangan</h4>
-        <p>Wilayah perkotaan berlahan sempit atau wilayah dengan produktivitas di bawah rata-rata (Madura). 
-        Fokus kebijakan: perbaikan jaringan irigasi, benih unggul tahan kekeringan, dan intensifikasi pertanian urban.</p>
+    <div class="rec-card" style="border-left-color: #e74c3c;">
+        <h4>🔴 Cluster 2: Produktivitas Rendah (10 Wilayah)</h4>
+        <p>Rata-rata produktivitas <b>51,56 Ku/Ha</b> (Sampang, Bangkalan, Pacitan, Bondowoso, Sumenep, Probolinggo). 
+        Fokus kebijakan: rehabilitasi irigasi tadah hujan, penyuluhan agronomi, dan bantuan benih unggul tahan kekeringan.</p>
     </div>
     """, unsafe_allow_html=True)
 
-st.subheader("📋 Tabel Hasil Klasterisasi Kabupaten/Kota")
+st.subheader("📋 Tabel Lengkap Hasil Clustering (Sheet: Hasil Clustering)")
 st.dataframe(
-    df_view[["Kabupaten/Kota", "Kategori Klaster", "Luas Panen (Ha)", "Produktivitas (Ku/Ha)", "Produksi (Ton)"]]
-    .sort_values(by="Produksi (Ton)", ascending=False),
+    df_view[[
+        "Kabupaten_Kota", "Cluster", "Kategori", "Luas_Panen_ha",
+        "Produktivitas_ku_ha", "Produksi_ton_GKG", "PCA1", "PCA2"
+    ]].sort_values(by="Produksi_ton_GKG", ascending=False),
     use_container_width=True,
     hide_index=True
 )
