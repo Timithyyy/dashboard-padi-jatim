@@ -244,11 +244,16 @@ st.subheader("🗺️ Peta 3D Sebaran Produksi & Klaster Wilayah")
 col_map, col_chart = st.columns([1.2, 1])
 
 with col_map:
+    df_map = df_view.copy()
+    df_map["Produksi"] = df_map["Produksi (Ton)"]
+    df_map["Produktivitas"] = df_map["Produktivitas (Ku/Ha)"]
+    df_map["Luas_Panen"] = df_map["Luas Panen (Ha)"]
+
     layer = pdk.Layer(
         "ColumnLayer",
-        data=df_view,
+        data=df_map,
         get_position=["Lon", "Lat"],
-        get_elevation="Produksi (Ton)",
+        get_elevation="Produksi",
         elevation_scale=0.08,
         radius=4500,
         get_fill_color="Color",
@@ -268,9 +273,9 @@ with col_map:
         tooltip={
             "html": "<b>{Kabupaten/Kota}</b><br/>"
                     "Kategori: {Kategori Klaster}<br/>"
-                    "Produksi: {Produksi (Ton)} Ton<br/>"
-                    "Produktivitas: {Produktivitas (Ku/Ha)} Ku/Ha<br/>"
-                    "Luas Panen: {Luas Panen (Ha)} Ha",
+                    "Produksi: {Produksi} Ton<br/>"
+                    "Produktivitas: {Produktivitas} Ku/Ha<br/>"
+                    "Luas Panen: {Luas_Panen} Ha",
             "style": {"backgroundColor": "#132a1e", "color": "white"}
         }
     )
