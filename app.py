@@ -7,10 +7,10 @@ from sklearn.preprocessing import StandardScaler
 from sklearn.cluster import KMeans
 
 # ---------------------------------------------------------------------------
-# KONFIGURASI HALAMAN & TEMA GELAP
+# KONFIGURASI HALAMAN & TEMA GELAP MODERN
 # ---------------------------------------------------------------------------
 st.set_page_config(
-    page_title="Klasterisasi Produktivitas Padi Jawa Timur",
+    page_title="SIPADI JATIM — Klasterisasi Padi Jawa Timur",
     page_icon="🌾",
     layout="wide",
     initial_sidebar_state="expanded"
@@ -18,21 +18,62 @@ st.set_page_config(
 
 st.markdown("""
 <style>
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
+
+    html, body, [class*="css"] {
+        font-family: 'Plus Jakarta Sans', sans-serif;
+    }
     .stApp {
-        background-color: #0d1712;
+        background: radial-gradient(circle at top right, #13281e 0%, #0a120e 60%);
         color: #e8f5e9;
     }
+    /* Sidebar Styling */
     section[data-testid="stSidebar"] {
-        background-color: #111f18;
-        border-right: 1px solid #1e382b;
+        background: linear-gradient(180deg, #0f1d16 0%, #0b1510 100%);
+        border-right: 1px solid #1f3d2e;
     }
+    section[data-testid="stSidebar"] h2, section[data-testid="stSidebar"] h3 {
+        color: #81c784 !important;
+        font-weight: 700;
+    }
+    /* Custom Slider Warna Hijau */
+    div[data-baseweb="slider"] div[role="slider"] {
+        background-color: #2ecc71 !important;
+        box-shadow: 0 0 10px rgba(46, 204, 113, 0.6);
+    }
+    div[data-baseweb="slider"] > div > div > div {
+        background: linear-gradient(90deg, #27ae60, #2ecc71) !important;
+    }
+    /* Custom Multiselect Dropdown */
+    div[data-baseweb="select"] > div {
+        background-color: #14261d !important;
+        border: 1px solid #2a523d !important;
+        border-radius: 10px !important;
+        color: #e8f5e9 !important;
+    }
+    ul[data-baseweb="menu"] {
+        background-color: #12211a !important;
+        border: 1px solid #2e6f40 !important;
+    }
+    /* Kartu Info Sidebar */
+    .sidebar-box {
+        background: rgba(24, 46, 35, 0.65);
+        border: 1px solid #28523d;
+        border-radius: 12px;
+        padding: 14px 16px;
+        margin-top: 14px;
+        font-size: 13px;
+        color: #c8e6c9;
+        line-height: 1.5;
+    }
+    /* Header Banner */
     .main-header {
-        background: linear-gradient(135deg, #132a1e 0%, #1b3d2b 100%);
+        background: linear-gradient(135deg, #142e21 0%, #1d4431 100%);
         border: 1px solid #2e6f40;
-        border-radius: 14px;
-        padding: 22px 28px;
-        margin-bottom: 22px;
-        box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+        border-radius: 16px;
+        padding: 24px 30px;
+        margin-bottom: 24px;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
     }
     .main-header h1 {
         color: #ffffff;
@@ -45,19 +86,21 @@ st.markdown("""
         font-size: 14.5px;
         margin: 0;
     }
+    /* KPI Cards */
     .kpi-card {
-        background-color: #12211a;
+        background: linear-gradient(145deg, #13241c, #0f1c16);
         border: 1px solid #264d39;
-        border-radius: 12px;
-        padding: 18px 20px;
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+        border-radius: 14px;
+        padding: 18px 22px;
+        box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3);
         margin-bottom: 12px;
     }
     .kpi-title {
         color: #81c784;
-        font-size: 13px;
+        font-size: 12.5px;
+        font-weight: 600;
         text-transform: uppercase;
-        letter-spacing: 0.5px;
+        letter-spacing: 0.6px;
         margin-bottom: 6px;
     }
     .kpi-value {
@@ -65,26 +108,29 @@ st.markdown("""
         font-size: 26px;
         font-weight: 700;
     }
+    /* Recommendation Cards */
     .rec-card {
-        background-color: #12211a;
-        border-left: 4px solid #4caf50;
+        background: linear-gradient(145deg, #13241c, #0f1c16);
+        border-left: 4px solid #2ecc71;
         border-top: 1px solid #264d39;
         border-right: 1px solid #264d39;
         border-bottom: 1px solid #264d39;
-        border-radius: 10px;
-        padding: 16px 20px;
+        border-radius: 12px;
+        padding: 18px 20px;
         margin-bottom: 14px;
+        height: 100%;
     }
     .rec-card h4 {
         color: #81c784;
         margin: 0 0 8px 0;
-        font-size: 16px;
+        font-size: 15.5px;
+        font-weight: 700;
     }
     .rec-card p {
         color: #dcedc8;
         margin: 0;
-        font-size: 14px;
-        line-height: 1.5;
+        font-size: 13.5px;
+        line-height: 1.55;
     }
 </style>
 """, unsafe_allow_html=True)
@@ -145,13 +191,26 @@ df = load_data()
 # ---------------------------------------------------------------------------
 # SIDEBAR FILTER & PARAMETER KLASTER
 # ---------------------------------------------------------------------------
-st.sidebar.header("⚙️ Pengaturan Klasterisasi")
-n_clusters = st.sidebar.slider("Jumlah Klaster (K-Means)", min_value=2, max_value=4, value=3)
-selected_wilayah = st.sidebar.multiselect(
-    "Filter Kabupaten/Kota (Kosong = Semua)",
-    options=df["Kabupaten/Kota"].tolist(),
-    default=[]
-)
+with st.sidebar:
+    st.markdown("### 🌾 SIPADI JATIM")
+    st.caption("Sistem Pemetaan & Klasterisasi Padi")
+    st.divider()
+    st.subheader("⚙️ Pengaturan Klaster")
+    n_clusters = st.slider("Jumlah Klaster (K-Means)", min_value=2, max_value=4, value=3)
+    selected_wilayah = st.multiselect(
+        "Filter Wilayah Kabupaten/Kota",
+        options=df["Kabupaten/Kota"].tolist(),
+        default=[],
+        placeholder="Semua wilayah (38 Kab/Kota)"
+    )
+    st.markdown("""
+    <div class="sidebar-box">
+        <b>📌 Panduan Interaksi:</b><br/>
+        • Geser <b>Jumlah Klaster</b> untuk mengubah pengelompokan K-Means.<br/>
+        • Gunakan <b>drag & scroll</b> pada peta 3D untuk memutar sudut pandang.<br/>
+        • Arahkan kursor ke batang peta untuk detail angka produksi.
+    </div>
+    """, unsafe_allow_html=True)
 
 # ---------------------------------------------------------------------------
 # PROSES CLUSTERING (STANDARD SCALER + K-MEANS)
@@ -163,7 +222,6 @@ X_scaled = scaler.fit_transform(df[features])
 kmeans = KMeans(n_clusters=n_clusters, random_state=42, n_init=10)
 df["Cluster_ID"] = kmeans.fit_predict(X_scaled)
 
-# Urutkan label klaster berdasarkan rata-rata produksi dari tertinggi ke terendah
 cluster_order = (
     df.groupby("Cluster_ID")["Produksi (Ton)"]
     .mean()
@@ -173,20 +231,20 @@ cluster_order = (
 
 label_names = {
     0: "Klaster 1 - Sentra Produksi Utama",
-    1: "Klaster 2 - Produktivitas Menengah/Intensif",
-    2: "Klaster 3 - Wilayah Perkotaan / Potensi Pengembangan",
+    1: "Klaster 2 - Produktivitas Menengah",
+    2: "Klaster 3 - Perkotaan / Pengembangan",
     3: "Klaster 4 - Wilayah Terbatas"
 }
 color_map_rgb = {
-    0: [46, 204, 113, 210],   # Hijau terang
-    1: [241, 196, 15, 210],   # Kuning emas
-    2: [52, 152, 219, 210],   # Biru
-    3: [231, 76, 60, 210]     # Merah
+    0: [46, 204, 113, 215],
+    1: [241, 196, 15, 215],
+    2: [52, 152, 219, 215],
+    3: [231, 76, 60, 215]
 }
 hex_map = {
     "Klaster 1 - Sentra Produksi Utama": "#2ecc71",
-    "Klaster 2 - Produktivitas Menengah/Intensif": "#f1c40f",
-    "Klaster 3 - Wilayah Perkotaan / Potensi Pengembangan": "#3498db",
+    "Klaster 2 - Produktivitas Menengah": "#f1c40f",
+    "Klaster 3 - Perkotaan / Pengembangan": "#3498db",
     "Klaster 4 - Wilayah Terbatas": "#e74c3c"
 }
 
@@ -202,8 +260,8 @@ df_view = df[df["Kabupaten/Kota"].isin(selected_wilayah)] if selected_wilayah el
 # ---------------------------------------------------------------------------
 st.markdown("""
 <div class="main-header">
-    <h1>🌾 Dashboard Klasterisasi Produktivitas Padi Jawa Timur</h1>
-    <p>Pemetaan spasial 3D dan pengelompokan wilayah Kabupaten/Kota menggunakan algoritma K-Means Clustering</p>
+    <h1>🌾 SIPADI JATIM — Klasterisasi Produktivitas Padi Jawa Timur</h1>
+    <p>Pemetaan spasial 3D dan analisis pengelompokan wilayah Kabupaten/Kota berbasis algoritma K-Means Clustering</p>
 </div>
 """, unsafe_allow_html=True)
 
@@ -293,11 +351,19 @@ with col_chart:
         title="Sebaran Luas Panen vs Produktivitas per Klaster"
     )
     fig.update_layout(
-        paper_bgcolor="#12211a",
-        plot_bgcolor="#0d1712",
+        paper_bgcolor="#112019",
+        plot_bgcolor="#0c1611",
         font_color="#e8f5e9",
-        legend=dict(orientation="h", yanchor="bottom", y=-0.35, xanchor="center", x=0.5),
-        height=470
+        margin=dict(b=115, t=50, l=50, r=20),
+        legend=dict(
+            title=None,
+            orientation="h",
+            yanchor="top",
+            y=-0.22,
+            xanchor="center",
+            x=0.5
+        ),
+        height=480
     )
     st.plotly_chart(fig, use_container_width=True)
 
@@ -319,7 +385,7 @@ with r1:
 with r2:
     st.markdown("""
     <div class="rec-card">
-        <h4>🟡 Klaster 2: Produktivitas Menengah/Intensif</h4>
+        <h4>🟡 Klaster 2: Produktivitas Menengah</h4>
         <p>Wilayah dengan lahan menengah namun tingkat produktivitas per hektar tinggi (seperti Madiun, Sidoarjo, Malang). 
         Fokus kebijakan: perlindungan lahan pertanian pangan berkelanjutan (LP2B) dari alih fungsi lahan.</p>
     </div>
@@ -328,7 +394,7 @@ with r2:
 with r3:
     st.markdown("""
     <div class="rec-card">
-        <h4>🔵 Klaster 3: Perkotaan & Potensi Pengembangan</h4>
+        <h4>🔵 Klaster 3: Perkotaan & Pengembangan</h4>
         <p>Wilayah perkotaan berlahan sempit atau wilayah dengan produktivitas di bawah rata-rata (Madura). 
         Fokus kebijakan: perbaikan jaringan irigasi, benih unggul tahan kekeringan, dan intensifikasi pertanian urban.</p>
     </div>
